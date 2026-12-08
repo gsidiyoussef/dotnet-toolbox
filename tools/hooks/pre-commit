@@ -1,0 +1,47 @@
+#!/bin/bash
+# Bloque le commit si un terme de la liste locale apparaît dans :
+#   - le contenu des fichiers indexés
+#   - le nom des fichiers indexés
+#   - le nom de la branche courante
+# Liste : .git/hooks/forbidden-words.txt (un terme par ligne, # pour commenter).
+# Ce fichier reste dans .git/ et n'est donc jamais commité ni poussé.
+
+LIST="$(git rev-parse --git-path hooks)/forbidden-words.txt"
+if [ ! -f "$LIST" ]; then
+  echo "[guard] Liste $LIST absente : commit refusé. Lancez tools/install-hooks.ps1." >&2
+  exit 1
+fi
+
+PATTERNS="$(mktemp)"
+trap 'rm -f "$PATTERNS"' EXIT
+sed 's/\r$//' "$LIST" | grep -v '^[[:space:]]*#' | grep -v '^[[:space:]]*$' > "$PATTERNS"
+[ -s "$PATTERNS" ] || exit 0
+
+FAIL=0
+
+# Nom de branche
+BRANCH="$(git symbolic-ref --short HEAD 2>/dev/null)"
+if [ -n "$BRANCH" ] && printf '%s\n' "$BRANCH" | grep -q -i -F -f "$PATTERNS"; then
+  echo "[guard] Nom de branche interdit : $BRANCH" >&2
+  FAIL=1
+fi
+
+# Noms et contenu des fichiers indexés (ajoutés, copiés, modifiés, renommés)
+while IFS= read -r -d '' f; do
+  if printf '%s\n' "$f" | grep -q -i -F -f "$PATTERNS"; then
+    echo "[guard] Nom de fichier interdit : $f" >&2
+    FAIL=1
+  fi
+  HITS="$(git show ":$f" 2>/dev/null | grep -I -n -i -w -F -f "$PATTERNS")"
+  if [ -n "$HITS" ]; then
+    echo "[guard] Terme interdit dans $f :" >&2
+    printf '%s\n' "$HITS" | sed 's/^/    ligne /' >&2
+    FAIL=1
+  fi
+done < <(git diff --cached --name-only -z --diff-filter=ACMR)
+
+if [ "$FAIL" -ne 0 ]; then
+  echo "[guard] Commit bloqué. Anonymisez puis recommencez." >&2
+  exit 1
+fi
+exit 0

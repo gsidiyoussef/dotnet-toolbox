@@ -1,0 +1,13 @@
+# Résultats d execution : jamais dans le depot
+output/
+*.txt
+!tools/hooks/*.txt
+*.log
+*.csv
+*.zip
+
+# Systeme / editeurs
+.vs/
+.vscode/
+Thumbs.db
+.DS_Store

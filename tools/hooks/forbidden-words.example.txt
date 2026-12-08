@@ -1,0 +1,7 @@
+# Liste de termes interdits dans les commits (un par ligne, casse ignorée).
+# Copiée par tools/install-hooks.ps1 dans .git/hooks/forbidden-words.txt,
+# qui reste local : complétez UNIQUEMENT cette copie locale, jamais ce fichier d'exemple.
+#
+# Mettre des termes assez précis pour éviter les faux positifs
+# (les termes sont cherchés en mot entier dans le contenu des fichiers).
+# Penser aux variantes : avec/sans accent, avec tiret, collé, abréviation.

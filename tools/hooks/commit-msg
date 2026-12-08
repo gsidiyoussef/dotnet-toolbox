@@ -1,0 +1,31 @@
+#!/bin/bash
+# Bloque le commit si un terme de la liste locale apparaît dans le message
+# de commit ou dans l'identité de l'auteur / du committer.
+# Liste : .git/hooks/forbidden-words.txt (jamais commitée).
+
+LIST="$(git rev-parse --git-path hooks)/forbidden-words.txt"
+[ -f "$LIST" ] || { echo "[guard] Liste $LIST absente : commit refusé." >&2; exit 1; }
+
+PATTERNS="$(mktemp)"
+trap 'rm -f "$PATTERNS"' EXIT
+sed 's/\r$//' "$LIST" | grep -v '^[[:space:]]*#' | grep -v '^[[:space:]]*$' > "$PATTERNS"
+[ -s "$PATTERNS" ] || exit 0
+
+FAIL=0
+
+HITS="$(grep -v '^#' "$1" | grep -n -i -w -F -f "$PATTERNS")"
+if [ -n "$HITS" ]; then
+  echo "[guard] Terme interdit dans le message de commit :" >&2
+  printf '%s\n' "$HITS" | sed 's/^/    ligne /' >&2
+  FAIL=1
+fi
+
+IDENT="$(git var GIT_AUTHOR_IDENT) / $(git var GIT_COMMITTER_IDENT)"
+if printf '%s\n' "$IDENT" | grep -q -i -F -f "$PATTERNS"; then
+  echo "[guard] Identité git interdite : $IDENT" >&2
+  echo "        Corrigez avec : git config user.name / git config user.email" >&2
+  FAIL=1
+fi
+
+[ "$FAIL" -eq 0 ] || { echo "[guard] Commit bloqué." >&2; exit 1; }
+exit 0
